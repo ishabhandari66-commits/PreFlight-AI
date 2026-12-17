@@ -3,65 +3,49 @@ import ForgeReconciler, {
   Box,
   Button,
   Heading,
-  Inline,
   Lozenge,
   Spinner,
   Stack,
   Text,
 } from '@forge/react';
+import { invoke } from '@forge/bridge';
 import type { PanelViewModel } from './types';
+import type {
+  HumanDecisionPayload,
+  OutcomeRecordPayload,
+} from './components/HumanActionsAndOutcome';
 import sampleAssessmentJson from './mocks/sampleAssessment.json';
 import { StatusHeader } from './components/StatusHeader';
 import { AssessmentReport } from './components/AssessmentReport';
 import { HistoricalMatches } from './components/HistoricalMatches';
 import { HumanActionsAndOutcome } from './components/HumanActionsAndOutcome';
 
-const initialMockData = sampleAssessmentJson as PanelViewModel;
+const fallbackMockData = sampleAssessmentJson as PanelViewModel;
 
-async function loadMockPanelState(
-  overrideStatus?: PanelViewModel['status']
-): Promise<PanelViewModel> {
-  await new Promise((resolve) => setTimeout(resolve, 250));
-
-  if (overrideStatus === 'analysis_failed') {
-    return {
-      ...initialMockData,
-      status: 'analysis_failed',
-      errorMessage:
-        'Simulated analysis failure: context lookup timed out. Original feedback is preserved.',
-    };
+async function fetchPanelAssessment(): Promise<PanelViewModel> {
+  try {
+    const liveData = await invoke<PanelViewModel>('getPanelAssessment');
+    if (liveData && liveData.originalFeedback && liveData.sourcesConsulted) {
+      return liveData;
+    }
+    return fallbackMockData;
+  } catch {
+    return fallbackMockData;
   }
-
-  if (overrideStatus === 'analysing') {
-    return {
-      ...initialMockData,
-      status: 'analysing',
-      sourcesConsulted: {
-        jira: 'available',
-        confluence: 'checking',
-        bitbucket: 'checking',
-      },
-    };
-  }
-
-  return initialMockData;
 }
 
 const App: React.FC = () => {
   const [panelData, setPanelData] = useState<PanelViewModel | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
-  const [simulatedStatus, setSimulatedStatus] = useState<
-    PanelViewModel['status'] | undefined
-  >(undefined);
 
   const loadPanel = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await loadMockPanelState(simulatedStatus);
+      const data = await fetchPanelAssessment();
       setPanelData(data);
     } catch (err) {
       setPanelData({
-        ...initialMockData,
+        ...fallbackMockData,
         status: 'analysis_failed',
         errorMessage:
           err instanceof Error ? err.message : 'Unable to load PreFlight AI assessment.',
@@ -69,11 +53,27 @@ const App: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [simulatedStatus]);
+  }, []);
 
   useEffect(() => {
     loadPanel();
   }, [loadPanel]);
+
+  const handleDecisionSubmit = async (payload: HumanDecisionPayload) => {
+    try {
+      await invoke('submitHumanDecision', payload);
+    } catch {
+      // Keeps local UI feedback working until backend resolver is ready
+    }
+  };
+
+  const handleOutcomeSubmit = async (payload: OutcomeRecordPayload) => {
+    try {
+      await invoke('recordAssessmentOutcome', payload);
+    } catch {
+      // Keeps local UI feedback working until backend resolver is ready
+    }
+  };
 
   if (loading || !panelData) {
     return (
@@ -94,29 +94,6 @@ const App: React.FC = () => {
   return (
     <Box padding="space.200">
       <Stack space="space.200">
-        {/* Quick local preview switcher for testing states while using mock data */}
-        <Inline space="space.100" alignBlock="center">
-          <Text>Preview state:</Text>
-          <Button
-            appearance={simulatedStatus === undefined ? 'primary' : 'subtle'}
-            onClick={() => setSimulatedStatus(undefined)}
-          >
-            Ready
-          </Button>
-          <Button
-            appearance={simulatedStatus === 'analysing' ? 'primary' : 'subtle'}
-            onClick={() => setSimulatedStatus('analysing')}
-          >
-            Analysing
-          </Button>
-          <Button
-            appearance={simulatedStatus === 'analysis_failed' ? 'primary' : 'subtle'}
-            onClick={() => setSimulatedStatus('analysis_failed')}
-          >
-            Failed
-          </Button>
-        </Inline>
-
         <StatusHeader
           status={panelData.status}
           originalFeedback={panelData.originalFeedback}
@@ -148,13 +125,7 @@ const App: React.FC = () => {
                 {panelData.errorMessage ??
                   'An error occurred while generating the report. Retry to run again.'}
               </Text>
-              <Button
-                appearance="primary"
-                onClick={() => {
-                  setSimulatedStatus(undefined);
-                  loadPanel();
-                }}
-              >
+              <Button appearance="primary" onClick={loadPanel}>
                 Retry analysis
               </Button>
             </Stack>
@@ -168,6 +139,8 @@ const App: React.FC = () => {
             <HumanActionsAndOutcome
               solutions={panelData.assessment.solutions}
               recommendedOptionId={panelData.assessment.recommendation.optionId}
+              onDecisionSubmit={handleDecisionSubmit}
+              onOutcomeSubmit={handleOutcomeSubmit}
             />
           </>
         )}
