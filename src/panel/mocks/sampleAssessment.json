@@ -1,0 +1,132 @@
+﻿{
+  "status": "assessment_ready",
+  "originalFeedback": {
+    "feedbackId": "fb-2026-104",
+    "source": "product-feedback-form",
+    "productArea": "checkout",
+    "title": "Payment deducted but order failed",
+    "description": "My payment gets deducted, but the order fails. Sometimes checkout keeps loading.",
+    "stepsToReproduce": [
+      "Add an item to cart and proceed to checkout",
+      "Submit payment and wait when network response is slow"
+    ],
+    "severity": "high",
+    "createdAt": "2026-12-16T09:15:00.000Z"
+  },
+  "sourcesConsulted": {
+    "jira": "available",
+    "confluence": "available",
+    "bitbucket": "unavailable"
+  },
+  "assessment": {
+    "issueKey": "PAY-104",
+    "status": "assessment_ready",
+    "generatedAt": "2026-12-16T09:18:00.000Z",
+    "problem": {
+      "summary": "Customer payment charge succeeds or stalls while order creation fails or remains in a loading state.",
+      "category": "checkout-payment-order-consistency",
+      "severity": "high",
+      "feasibility": {
+        "status": "possibly_solvable",
+        "reason": "The checkout failure pattern is clear, but Bitbucket repository access was unavailable during this run so exact file paths and transaction boundaries are unverified.",
+        "assumptions": [
+          "Payment authorization/capture and order record creation happen in separate steps."
+        ],
+        "unknowns": [
+          "Whether payment gateway callbacks arrive asynchronously via webhook.",
+          "Exact retry policy on checkout timeout."
+        ]
+      },
+      "affectedComponents": [
+        {
+          "name": "Checkout Orchestration & Order Persistence",
+          "confidence": "Likely",
+          "evidence": "Matches reported checkout loading stall and order creation failure."
+        }
+      ],
+      "unknowns": [
+        "Confirm whether idempotency keys are already enforced on checkout submission.",
+        "Check refund/reconciliation behavior when order creation times out."
+      ]
+    },
+    "solutions": [
+      {
+        "id": "option-1",
+        "description": "Add idempotency key validation to checkout requests and reconcile payment vs. order state before marking failure.",
+        "benefits": [
+          "Prevents duplicate charges on retry",
+          "Improves visibility when order persistence is delayed"
+        ],
+        "affectedFiles": [
+          "src/services/checkoutService.ts",
+          "src/controllers/orderController.ts"
+        ],
+        "dependencies": [
+          "payment-gateway-client",
+          "orders-database"
+        ],
+        "risks": [
+          "Incorrect idempotency key scope or TTL could reject valid retries"
+        ],
+        "effort": "medium",
+        "tests": [
+          "Duplicate checkout request test with identical idempotency key",
+          "Delayed gateway response / timeout recovery test"
+        ],
+        "evidence": [
+          {
+            "label": "Inferred from checkout/order failure mode; Bitbucket source unavailable",
+            "confidence": "Likely"
+          }
+        ]
+      },
+      {
+        "id": "option-2",
+        "description": "Increase client checkout timeout and add automatic retry without changing order state reconciliation.",
+        "benefits": [
+          "Quick to implement"
+        ],
+        "affectedFiles": [
+          "src/ui/CheckoutForm.tsx"
+        ],
+        "dependencies": [
+          "checkout-client"
+        ],
+        "risks": [
+          "Higher chance of duplicate payment attempts under slow network conditions",
+          "Does not fix underlying order persistence failure"
+        ],
+        "effort": "low",
+        "tests": [
+          "Slow network checkout timeout test"
+        ],
+        "evidence": [
+          {
+            "label": "Estimated trade-off based on problem description",
+            "confidence": "Unknown"
+          }
+        ]
+      }
+    ],
+    "historicalMatches": [
+      {
+        "issueKey": "PAY-081",
+        "title": "Checkout spinner stuck after slow card confirmation",
+        "outcome": "Partially successful",
+        "summary": "Client timeout increase reduced spinner hangs but duplicate charge risk remained until idempotency checks were planned.",
+        "provenanceType": "human-confirmed",
+        "recordedAt": "2026-11-20T14:00:00.000Z"
+      }
+    ],
+    "recommendation": {
+      "optionId": "option-1",
+      "rationale": "Addresses payment-order consistency and retry safety with moderate effort and clear rollback safety, rather than risking duplicate charges with a blind retry.",
+      "evidence": [
+        {
+          "label": "Supported by prior partial outcome in PAY-081 and risk comparison",
+          "confidence": "Likely"
+        }
+      ]
+    }
+  }
+}
