@@ -46,12 +46,14 @@ function classifyProblem(feedback) {
     return 'Documentation';
   }
 
-  // Check for bugs.
+   // Check for bugs.
   if (
     text.includes('crash') ||
     text.includes('error') ||
     text.includes('not working') ||
-    text.includes('fails')
+    text.includes('fails') ||
+    text.includes('failure') ||
+    text.includes('failed')
   ) {
     return 'Bug';
   }
