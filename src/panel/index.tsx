@@ -25,6 +25,14 @@ import { AssessmentReport } from './components/AssessmentReport';
 import { HistoricalMatches } from './components/HistoricalMatches';
 import { HumanActionsAndOutcome } from './components/HumanActionsAndOutcome';
 
+function unwrapInvoke<T>(res: unknown): T | null {
+  if (!res) return null;
+  if (typeof res === 'object' && 'body' in res && (res as { body?: unknown }).body !== undefined) {
+    return (res as { body: T }).body;
+  }
+  return res as T;
+}
+
 const App: React.FC = () => {
   const [panelData, setPanelData] = useState<PanelViewModel | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -35,7 +43,7 @@ const App: React.FC = () => {
     setLoading(true);
     setLoadError(null);
     try {
-      const liveData = await invoke<PanelViewModel>('getPanelAssessment');
+      const liveData = unwrapInvoke<PanelViewModel>(await invoke('getPanelAssessment'));
       if (liveData && liveData.originalFeedback && liveData.sourcesConsulted) {
         setPanelData(liveData);
       } else {
@@ -58,7 +66,7 @@ const App: React.FC = () => {
     setRetrying(true);
     setLoadError(null);
     try {
-      const refreshed = await invoke<PanelViewModel>('retryAnalysis');
+      const refreshed = unwrapInvoke<PanelViewModel>(await invoke('retryAnalysis'));
       if (refreshed) {
         setPanelData(refreshed);
       }
@@ -72,14 +80,14 @@ const App: React.FC = () => {
   };
 
   const handleDecisionSubmit = async (payload: HumanDecisionPayload) => {
-    const updated = await invoke<PanelViewModel>('submitHumanDecision', payload);
+    const updated = unwrapInvoke<PanelViewModel>(await invoke('submitHumanDecision', payload));
     if (updated) {
       setPanelData(updated);
     }
   };
 
   const handleOutcomeSubmit = async (payload: OutcomeRecordPayload) => {
-    const updated = await invoke<PanelViewModel>('recordAssessmentOutcome', payload);
+    const updated = unwrapInvoke<PanelViewModel>(await invoke('recordAssessmentOutcome', payload));
     if (updated) {
       setPanelData(updated);
     }
