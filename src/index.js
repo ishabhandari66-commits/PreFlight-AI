@@ -17,5 +17,8 @@ resolver.define('fetchLabels', async (req) => {
 
   return label;
 });
+resolver.define('getPanelAssessment', async (req) => {
+  return null;
+});
 
 export const handler = resolver.getDefinitions();

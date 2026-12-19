@@ -6,6 +6,7 @@ import {
   Inline,
   Select,
   Stack,
+  Label,
   Text,
   TextArea,
   Textfield,
@@ -123,8 +124,9 @@ export const HumanActionsAndOutcome: React.FC<HumanActionsAndOutcomeProps> = ({
             code changes happen automatically.
           </Text>
 
+          <Label labelFor="target-solution-option">Target solution option</Label>
+
           <Select
-            label="Target solution option"
             options={optionItems}
             onChange={(val: unknown) => {
               if (typeof val === 'string') {
@@ -135,8 +137,9 @@ export const HumanActionsAndOutcome: React.FC<HumanActionsAndOutcomeProps> = ({
             }}
           />
 
+          <Label labelFor="rationale-notes">Rationale / review notes</Label>
+
           <TextArea
-            label="Rationale / review notes"
             placeholder="Explain why you selected/rejected this option or what needs investigation..."
             value={reason}
             onChange={(e: unknown) => {
@@ -182,8 +185,9 @@ export const HumanActionsAndOutcome: React.FC<HumanActionsAndOutcomeProps> = ({
             issue.
           </Text>
 
+          <Label labelFor="outcome-status">Outcome status</Label>
+
           <Select
-            label="Outcome status"
             options={outcomeItems}
             onChange={(val: unknown) => {
               if (typeof val === 'string') {
@@ -196,8 +200,9 @@ export const HumanActionsAndOutcome: React.FC<HumanActionsAndOutcomeProps> = ({
             }}
           />
 
+          <Label labelFor="related-pr-url">Related PR or commit URL (optional)</Label>
+
           <Textfield
-            label="Related PR or commit URL (optional)"
             placeholder="https://bitbucket.org/workspace/repo/pull-requests/12"
             value={prUrl}
             onChange={(e: unknown) => {
@@ -209,8 +214,9 @@ export const HumanActionsAndOutcome: React.FC<HumanActionsAndOutcomeProps> = ({
             }}
           />
 
+          <Label labelFor="outcome-summary">Outcome summary, tests run, or side effects</Label>
+
           <TextArea
-            label="Outcome summary, tests run, or side effects"
             placeholder="Describe what worked, any regressions/side effects, or follow-up items..."
             value={outcomeSummary}
             onChange={(e: unknown) => {
@@ -232,3 +238,5 @@ export const HumanActionsAndOutcome: React.FC<HumanActionsAndOutcomeProps> = ({
     </Stack>
   );
 };
+
+
