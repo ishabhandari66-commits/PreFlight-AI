@@ -5,21 +5,96 @@ modules:
       resolver:
         function: resolver
       render: native
-      viewportSize: medium
+      viewportSize: large
       title: PreFlight AI
       icon: https://developer.atlassian.com/platform/forge/images/issue-panel-icon.svg
+
+  webtrigger:
+    - key: preflight-feedback-intake
+      function: feedback-intake-fn
+      response:
+        type: dynamic
+
+  trigger:
+    - key: preflight-issue-created-trigger
+      function: issue-created-fn
+      events:
+        - avi:jira:created:issue
+
+  consumer:
+    - key: preflight-analysis-consumer
+      queue: preflight-analysis-queue
+      function: analysis-consumer-fn
+
   function:
     - key: resolver
       handler: index.handler
+    - key: feedback-intake-fn
+      handler: index.feedbackIntake
+    - key: issue-created-fn
+      handler: index.onIssueCreated
+    - key: analysis-consumer-fn
+      handler: index.runAnalysisConsumer
+      timeoutSeconds: 120
+
 resources:
   - key: main
     path: src/panel/index.tsx
+
 permissions:
   scopes:
+    - storage:app
     - read:jira-work
+    - write:jira-work
+    - read:confluence-content.summary
+  external:
+    fetch:
+      backend:
+        - address: api.bitbucket.org
+        - address: generativelanguage.googleapis.com
+
 app:
   runtime:
     name: nodejs24.x
     memoryMB: 256
     architecture: arm64
+  storage:
+    entities:
+      - name: historical-record
+        attributes:
+          record_id:
+            type: string
+          issue_key:
+            type: string
+          product_area:
+            type: string
+          problem_category:
+            type: string
+          outcome_status:
+            type: string
+          provenance_type:
+            type: string
+          recorded_at:
+            type: string
+          payload:
+            type: any
+        indexes:
+          - name: by-product-area
+            partition:
+              - product_area
+            range:
+              - recorded_at
+          - name: by-category
+            partition:
+              - problem_category
+            range:
+              - recorded_at
+          - name: by-outcome
+            partition:
+              - outcome_status
+            range:
+              - recorded_at
+          - name: by-recorded-at
+            range:
+              - recorded_at
   id: ari:cloud:ecosystem::app/a06854be-2e98-44bb-b00d-cb501bf5f594

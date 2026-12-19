@@ -4,52 +4,47 @@ import ForgeReconciler, {
   Button,
   Heading,
   Lozenge,
+  SectionMessage,
   Spinner,
   Stack,
+  Tab,
+  TabList,
+  TabPanel,
+  Tabs,
   Text,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
-import type { PanelViewModel } from './types';
 import type {
+  HistoricalCorrectionPayload,
   HumanDecisionPayload,
   OutcomeRecordPayload,
-} from './components/HumanActionsAndOutcome';
-import sampleAssessmentJson from './mocks/sampleAssessment.json';
+  PanelViewModel,
+} from './types';
 import { StatusHeader } from './components/StatusHeader';
 import { AssessmentReport } from './components/AssessmentReport';
 import { HistoricalMatches } from './components/HistoricalMatches';
 import { HumanActionsAndOutcome } from './components/HumanActionsAndOutcome';
 
-const fallbackMockData = sampleAssessmentJson as PanelViewModel;
-
-async function fetchPanelAssessment(): Promise<PanelViewModel> {
-  try {
-    const liveData = await invoke<PanelViewModel>('getPanelAssessment');
-    if (liveData && liveData.originalFeedback && liveData.sourcesConsulted) {
-      return liveData;
-    }
-    return fallbackMockData;
-  } catch {
-    return fallbackMockData;
-  }
-}
-
 const App: React.FC = () => {
   const [panelData, setPanelData] = useState<PanelViewModel | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [retrying, setRetrying] = useState<boolean>(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadPanel = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
-      const data = await fetchPanelAssessment();
-      setPanelData(data);
+      const liveData = await invoke<PanelViewModel>('getPanelAssessment');
+      if (liveData && liveData.originalFeedback && liveData.sourcesConsulted) {
+        setPanelData(liveData);
+      } else {
+        setLoadError('PreFlight AI has not initialized an assessment record for this issue yet.');
+      }
     } catch (err) {
-      setPanelData({
-        ...fallbackMockData,
-        status: 'analysis_failed',
-        errorMessage:
-          err instanceof Error ? err.message : 'Unable to load PreFlight AI assessment.',
-      });
+      setLoadError(
+        err instanceof Error ? err.message : 'Unable to reach PreFlight AI backend resolver.'
+      );
     } finally {
       setLoading(false);
     }
@@ -59,28 +54,70 @@ const App: React.FC = () => {
     loadPanel();
   }, [loadPanel]);
 
-  const handleDecisionSubmit = async (payload: HumanDecisionPayload) => {
+  const handleRetryAnalysis = async () => {
+    setRetrying(true);
+    setLoadError(null);
     try {
-      await invoke('submitHumanDecision', payload);
-    } catch {
-      // Keeps local UI feedback working until backend resolver is ready
+      const refreshed = await invoke<PanelViewModel>('retryAnalysis');
+      if (refreshed) {
+        setPanelData(refreshed);
+      }
+    } catch (err) {
+      setLoadError(
+        err instanceof Error ? err.message : 'Retry failed while starting PreFlight analysis.'
+      );
+    } finally {
+      setRetrying(false);
+    }
+  };
+
+  const handleDecisionSubmit = async (payload: HumanDecisionPayload) => {
+    const updated = await invoke<PanelViewModel>('submitHumanDecision', payload);
+    if (updated) {
+      setPanelData(updated);
     }
   };
 
   const handleOutcomeSubmit = async (payload: OutcomeRecordPayload) => {
-    try {
-      await invoke('recordAssessmentOutcome', payload);
-    } catch {
-      // Keeps local UI feedback working until backend resolver is ready
+    const updated = await invoke<PanelViewModel>('recordAssessmentOutcome', payload);
+    if (updated) {
+      setPanelData(updated);
     }
   };
 
-  if (loading || !panelData) {
+  const handleCorrectOutcome = async (payload: HistoricalCorrectionPayload) => {
+    await invoke('correctHistoricalOutcome', payload);
+    await loadPanel();
+  };
+
+  if (loading) {
     return (
       <Box padding="space.200">
         <Stack space="space.100">
           <Spinner size="medium" />
-          <Text>Loading PreFlight AI panel...</Text>
+          <Text>Loading PreFlight AI engineering assessment...</Text>
+        </Stack>
+      </Box>
+    );
+  }
+
+  if (loadError || !panelData) {
+    return (
+      <Box padding="space.200">
+        <Stack space="space.150">
+          <SectionMessage appearance="warning" title="PreFlight AI Assessment Not Ready">
+            <Text>
+              {loadError ??
+                'No engineering assessment was found for this Jira issue yet.'}
+            </Text>
+          </SectionMessage>
+          <Button
+            appearance="primary"
+            isDisabled={retrying}
+            onClick={handleRetryAnalysis}
+          >
+            {retrying ? 'Running PreFlight Analysis...' : 'Run PreFlight Analysis'}
+          </Button>
         </Stack>
       </Box>
     );
@@ -92,57 +129,107 @@ const App: React.FC = () => {
     panelData.status === 'analysing';
 
   return (
-    <Box padding="space.200">
+    <Box padding="space.150">
       <Stack space="space.200">
         <StatusHeader
+          issueKey={panelData.issueKey ?? panelData.assessment?.issueKey}
           status={panelData.status}
           originalFeedback={panelData.originalFeedback}
           sourcesConsulted={panelData.sourcesConsulted}
+          sourceDetails={panelData.sourceDetails}
+          updatedAt={panelData.updatedAt}
+          onRefresh={loadPanel}
+          onRetry={handleRetryAnalysis}
+          retrying={retrying}
         />
 
         {isInProgress && (
-          <Box padding="space.150">
+          <SectionMessage appearance="information" title="Automatic Analysis in Progress">
             <Stack space="space.100">
-              <Heading as="h4">Analysis in Progress</Heading>
               <Lozenge appearance="inprogress">Async Forge Job</Lozenge>
               <Text>
-                PreFlight AI is gathering context and preparing the assessment. Forge triggers run
-                asynchronously, so results may take a moment to appear.
+                PreFlight AI was triggered automatically and is gathering Jira, Confluence,
+                Bitbucket, and historical repository context. Forge events run asynchronously and
+                may take a brief moment to finish.
               </Text>
-              <Button appearance="subtle" onClick={loadPanel}>
-                Refresh status
+              <Button appearance="default" onClick={loadPanel}>
+                Refresh Status
               </Button>
             </Stack>
-          </Box>
+          </SectionMessage>
         )}
 
         {panelData.status === 'analysis_failed' && (
-          <Box padding="space.150">
+          <SectionMessage appearance="error" title="Analysis Failed (Recoverable)">
             <Stack space="space.100">
-              <Heading as="h4">Could Not Complete Assessment</Heading>
-              <Lozenge appearance="removed">Retry Available</Lozenge>
               <Text>
                 {panelData.errorMessage ??
-                  'An error occurred while generating the report. Retry to run again.'}
+                  'An error occurred while generating the Engineering Assessment Report. Original customer feedback remains preserved.'}
               </Text>
-              <Button appearance="primary" onClick={loadPanel}>
-                Retry analysis
+              <Button
+                appearance="primary"
+                isDisabled={retrying}
+                onClick={handleRetryAnalysis}
+              >
+                {retrying ? 'Retrying Analysis...' : 'Retry Analysis'}
               </Button>
             </Stack>
-          </Box>
+          </SectionMessage>
         )}
 
         {!isInProgress && panelData.status !== 'analysis_failed' && panelData.assessment && (
-          <>
-            <AssessmentReport assessment={panelData.assessment} />
-            <HistoricalMatches matches={panelData.assessment.historicalMatches} />
-            <HumanActionsAndOutcome
-              solutions={panelData.assessment.solutions}
-              recommendedOptionId={panelData.assessment.recommendation.optionId}
-              onDecisionSubmit={handleDecisionSubmit}
-              onOutcomeSubmit={handleOutcomeSubmit}
-            />
-          </>
+          <Tabs id="preflight-report-tabs">
+            <TabList>
+              <Tab>Problem & Feasibility</Tab>
+              <Tab>
+                Solutions ({panelData.assessment.solutions.length})
+              </Tab>
+              <Tab>
+                Historical Matches ({panelData.assessment.historicalMatches.length})
+              </Tab>
+              <Tab>Decision & Outcome</Tab>
+            </TabList>
+
+            <TabPanel>
+              <Box paddingBlockStart="space.150">
+                <AssessmentReport
+                  assessment={panelData.assessment}
+                  section="overview"
+                />
+              </Box>
+            </TabPanel>
+
+            <TabPanel>
+              <Box paddingBlockStart="space.150">
+                <AssessmentReport
+                  assessment={panelData.assessment}
+                  section="solutions"
+                />
+              </Box>
+            </TabPanel>
+
+            <TabPanel>
+              <Box paddingBlockStart="space.150">
+                <HistoricalMatches
+                  matches={panelData.assessment.historicalMatches}
+                  onCorrectOutcome={handleCorrectOutcome}
+                />
+              </Box>
+            </TabPanel>
+
+            <TabPanel>
+              <Box paddingBlockStart="space.150">
+                <HumanActionsAndOutcome
+                  solutions={panelData.assessment.solutions}
+                  recommendedOptionId={panelData.assessment.recommendation.optionId}
+                  decisions={panelData.decisions}
+                  recordedOutcome={panelData.recordedOutcome}
+                  onDecisionSubmit={handleDecisionSubmit}
+                  onOutcomeSubmit={handleOutcomeSubmit}
+                />
+              </Box>
+            </TabPanel>
+          </Tabs>
         )}
       </Stack>
     </Box>

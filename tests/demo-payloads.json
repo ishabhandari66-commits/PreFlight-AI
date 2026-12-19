@@ -1,0 +1,41 @@
+{
+  "issue1_checkout_payment_bug": {
+    "feedbackId": "fb-demo-101",
+    "source": "product-feedback-form",
+    "productArea": "checkout",
+    "title": "Payment deducted but order failed",
+    "description": "My payment gets deducted, but the order fails. Sometimes checkout keeps loading for over 30 seconds and then shows an unknown error even though my bank sends a debit alert.",
+    "stepsToReproduce": [
+      "Add an item to cart and proceed to checkout",
+      "Submit card payment on a slow mobile connection",
+      "Wait 30 seconds and observe spinner hang followed by order failure"
+    ],
+    "severity": "high",
+    "additionalContext": "Chrome mobile on 4G during evening traffic peak."
+  },
+  "issue2_similar_checkout_followup": {
+    "feedbackId": "fb-demo-102",
+    "source": "product-feedback-form",
+    "productArea": "checkout",
+    "title": "Checkout spinner stuck and card charged twice on retry",
+    "description": "When checkout stayed on loading screen I tapped pay again and got charged twice while only seeing an error message.",
+    "stepsToReproduce": [
+      "Proceed to checkout with saved card",
+      "Tap Pay during slow response and retry after 15 seconds"
+    ],
+    "severity": "critical",
+    "additionalContext": "Safari iOS mobile network."
+  },
+  "issue3_auth_session_timeout": {
+    "feedbackId": "fb-demo-103",
+    "source": "product-feedback-form",
+    "productArea": "authentication",
+    "title": "Forced logout every 10 minutes while filling forms",
+    "description": "Session expires unexpectedly while writing long form entries and loses unsaved progress with HTTP 401.",
+    "stepsToReproduce": [
+      "Sign in and open settings editor",
+      "Wait 10 minutes and click Save"
+    ],
+    "severity": "medium"
+  }
+}

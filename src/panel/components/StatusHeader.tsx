@@ -1,19 +1,48 @@
 ﻿import React from 'react';
 import {
   Box,
+  Button,
   Heading,
   Inline,
   Lozenge,
+  SectionMessage,
   Stack,
+  Strong,
   Text,
+  xcss,
 } from '@forge/react';
-import type { PanelViewModel, PanelWorkflowStatus, SourceAvailability } from '../types';
+import type {
+  PanelViewModel,
+  PanelWorkflowStatus,
+  SourceAvailability,
+} from '../types';
 
 interface StatusHeaderProps {
+  issueKey?: string;
   status: PanelWorkflowStatus;
   originalFeedback: PanelViewModel['originalFeedback'];
   sourcesConsulted: PanelViewModel['sourcesConsulted'];
+  sourceDetails?: PanelViewModel['sourceDetails'];
+  updatedAt?: string;
+  onRefresh?: () => void;
+  onRetry?: () => void;
+  retrying?: boolean;
 }
+
+const cardStyle = xcss({
+  backgroundColor: 'elevation.surface.raised',
+  borderColor: 'color.border',
+  borderStyle: 'solid',
+  borderWidth: 'border.width',
+  borderRadius: 'border.radius',
+  padding: 'space.200',
+});
+
+const feedbackBoxStyle = xcss({
+  backgroundColor: 'color.background.neutral',
+  borderRadius: 'border.radius',
+  padding: 'space.150',
+});
 
 function getStatusAppearance(
   status: PanelWorkflowStatus
@@ -50,52 +79,146 @@ function getSourceAppearance(
 }
 
 export const StatusHeader: React.FC<StatusHeaderProps> = ({
+  issueKey,
   status,
   originalFeedback,
   sourcesConsulted,
+  sourceDetails,
+  updatedAt,
+  onRefresh,
+  onRetry,
+  retrying,
 }) => {
+  const unavailableReasons: string[] = [];
+  if (sourcesConsulted.jira === 'unavailable') {
+    unavailableReasons.push(
+      `Jira: ${sourceDetails?.jira?.reason ?? 'Unavailable during retrieval.'}`
+    );
+  }
+  if (sourcesConsulted.confluence === 'unavailable') {
+    unavailableReasons.push(
+      `Confluence: ${sourceDetails?.confluence?.reason ?? 'Unavailable or not connected.'}`
+    );
+  }
+  if (sourcesConsulted.bitbucket === 'unavailable') {
+    unavailableReasons.push(
+      `Bitbucket: ${sourceDetails?.bitbucket?.reason ?? 'Repository access unavailable.'}`
+    );
+  }
+
   return (
-    <Box padding="space.150">
+    <Box xcss={cardStyle}>
       <Stack space="space.150">
-        {/* Title & Status */}
+        {/* Title, Status & Actions */}
         <Inline spread="space-between" alignBlock="center">
-          <Heading as="h3">PreFlight AI Assessment</Heading>
-          <Lozenge appearance={getStatusAppearance(status)}>
-            {formatStatusLabel(status)}
-          </Lozenge>
+          <Inline space="space.100" alignBlock="center">
+            <Heading as="h3">
+              PreFlight AI {issueKey ? `• ${issueKey}` : ''}
+            </Heading>
+            <Lozenge appearance={getStatusAppearance(status)}>
+              {formatStatusLabel(status)}
+            </Lozenge>
+          </Inline>
+          <Inline space="space.100">
+            {onRefresh && (
+              <Button appearance="subtle" onClick={onRefresh}>
+                Refresh
+              </Button>
+            )}
+            {onRetry && (
+              <Button
+                appearance="default"
+                isDisabled={Boolean(retrying)}
+                onClick={onRetry}
+              >
+                {retrying ? 'Re-running...' : 'Re-run Analysis'}
+              </Button>
+            )}
+          </Inline>
         </Inline>
 
         {/* Context Sources Consulted */}
         <Inline space="space.100" alignBlock="center">
-          <Text>Sources:</Text>
+          <Text>
+            <Strong>Context Sources:</Strong>
+          </Text>
           <Lozenge appearance={getSourceAppearance(sourcesConsulted.jira)}>
             Jira: {sourcesConsulted.jira}
+            {sourceDetails?.jira ? ` (${sourceDetails.jira.itemCount})` : ''}
           </Lozenge>
           <Lozenge appearance={getSourceAppearance(sourcesConsulted.confluence)}>
             Confluence: {sourcesConsulted.confluence}
+            {sourceDetails?.confluence
+              ? ` (${sourceDetails.confluence.itemCount})`
+              : ''}
           </Lozenge>
           <Lozenge appearance={getSourceAppearance(sourcesConsulted.bitbucket)}>
             Bitbucket: {sourcesConsulted.bitbucket}
+            {sourceDetails?.bitbucket
+              ? ` (${sourceDetails.bitbucket.itemCount})`
+              : ''}
           </Lozenge>
         </Inline>
 
+        {unavailableReasons.length > 0 && (
+          <SectionMessage
+            appearance="warning"
+            title="Incomplete Source Coverage"
+          >
+            <Stack space="space.050">
+              {unavailableReasons.map((reason, idx) => (
+                <Text key={`unavail-${idx}`}>• {reason}</Text>
+              ))}
+            </Stack>
+          </SectionMessage>
+        )}
+
         {/* Preserved Original Customer Feedback */}
-        <Box padding="space.100">
-          <Stack space="space.050">
+        <Box xcss={feedbackBoxStyle}>
+          <Stack space="space.075">
+            <Inline spread="space-between" alignBlock="center">
+              <Text>
+                <Strong>Original Customer Feedback (Preserved Verbatim)</Strong>
+              </Text>
+              <Inline space="space.075">
+                <Lozenge appearance="default">{originalFeedback.source}</Lozenge>
+                <Lozenge appearance="inprogress">
+                  Area: {originalFeedback.productArea}
+                </Lozenge>
+                <Lozenge appearance="moved">
+                  Reported: {originalFeedback.severity}
+                </Lozenge>
+              </Inline>
+            </Inline>
+
             <Text>
-              Original Customer Feedback ({originalFeedback.feedbackId} •{' '}
-              {originalFeedback.productArea}): {originalFeedback.title}
+              <Strong>{originalFeedback.title}</Strong> (ID:{' '}
+              {originalFeedback.feedbackId})
             </Text>
             <Text>{originalFeedback.description}</Text>
+
             {originalFeedback.stepsToReproduce.length > 0 && (
               <Stack space="space.050">
-                <Text>Steps to reproduce:</Text>
+                <Text>
+                  <Strong>Steps to reproduce:</Strong>
+                </Text>
                 {originalFeedback.stepsToReproduce.map((step, idx) => (
                   <Text key={`step-${idx}`}>
                     {idx + 1}. {step}
                   </Text>
                 ))}
               </Stack>
+            )}
+
+            {originalFeedback.additionalContext && (
+              <Text>
+                <Strong>Additional context:</Strong>{' '}
+                {originalFeedback.additionalContext}
+              </Text>
+            )}
+
+            {updatedAt && (
+              <Text>Last updated: {updatedAt}</Text>
             )}
           </Stack>
         </Box>
