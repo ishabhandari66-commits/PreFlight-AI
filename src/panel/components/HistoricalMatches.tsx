@@ -121,9 +121,11 @@ export const HistoricalMatches: React.FC<HistoricalMatchesProps> = ({
                 <Inline spread="space-between" alignBlock="center">
                   <Inline space="space.075" alignBlock="center">
                     {match.issueUrl ? (
-                      <Link href={match.issueUrl}>
-                        {match.issueKey}: {match.title}
-                      </Link>
+                      <Text>
+                        <Link href={match.issueUrl}>
+                          {match.issueKey}: {match.title}
+                        </Link>
+                      </Text>
                     ) : (
                       <Text>
                         <Strong>
@@ -188,7 +190,9 @@ export const HistoricalMatches: React.FC<HistoricalMatchesProps> = ({
                     </Lozenge>
                     <Text>Recorded: {match.recordedAt}</Text>
                     {match.prUrl && (
-                      <Link href={match.prUrl}>View PR / Commit</Link>
+                      <Text>
+                        <Link href={match.prUrl}>View PR / Commit</Link>
+                      </Text>
                     )}
                   </Inline>
 

@@ -219,15 +219,22 @@ export async function analysisConsumerHandler(
     return;
   }
 
+  console.log(
+    `[PreFlight][${job.correlationId}] Consumer starting analysis for ${job.issueKey}`
+  );
+
   const store = new PreFlightStore();
   const jiraAdapter = new JiraAdapter();
   const confluenceAdapter = new ConfluenceAdapter();
   const bitbucketAdapter = new BitbucketAdapter();
 
-  await processAnalysisJob(job, {
+  const finalState = await processAnalysisJob(job, {
     store,
     jiraAdapter,
     confluenceAdapter,
     bitbucketAdapter,
   });
+  console.log(
+    `[PreFlight][${job.correlationId}] Consumer finished ${job.issueKey} with status=${finalState.status}`
+  );
 }

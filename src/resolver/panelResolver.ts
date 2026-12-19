@@ -344,7 +344,11 @@ export function createPanelResolverHandler() {
     });
 
   resolver.define('getPanelAssessment', async (req) => {
-    return buildService().getPanelAssessment(req.context as unknown as ResolverContextLike);
+    const ctx = req.context as unknown as ResolverContextLike;
+    console.log(
+      `[PreFlight] getPanelAssessment invoked for issue=${ctx?.extension?.issue?.key ?? 'unknown'}`
+    );
+    return buildService().getPanelAssessment(ctx);
   });
 
   resolver.define('retryAnalysis', async (req) => {

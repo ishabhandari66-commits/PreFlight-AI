@@ -169,10 +169,12 @@ const SolutionCard: React.FC<{
                       {ref.confidence}
                     </Lozenge>
                     {ref.sourceUrl ? (
-                      <Link href={ref.sourceUrl}>
-                        {ref.path}
-                        {ref.branch ? ` (${ref.branch})` : ''}
-                      </Link>
+                      <Text>
+                        <Link href={ref.sourceUrl}>
+                          {ref.path}
+                          {ref.branch ? ` (${ref.branch})` : ''}
+                        </Link>
+                      </Text>
                     ) : (
                       <Text>
                         {ref.path}
@@ -252,7 +254,9 @@ const SolutionCard: React.FC<{
                       {ev.confidence}
                     </Lozenge>
                     {ev.url ? (
-                      <Link href={ev.url}>{ev.label}</Link>
+                      <Text>
+                        <Link href={ev.url}>{ev.label}</Link>
+                      </Text>
                     ) : (
                       <Text>{ev.label}</Text>
                     )}
@@ -381,7 +385,9 @@ export const AssessmentReport: React.FC<AssessmentReportProps> = ({
                   <Box key={`comp-${idx}`} xcss={nestedCardStyle}>
                     <Stack space="space.050">
                       <Inline space="space.075" alignBlock="center">
-                        <Strong>{comp.name}</Strong>
+                        <Text>
+                          <Strong>{comp.name}</Strong>
+                        </Text>
                         <Lozenge appearance={getConfidenceAppearance(comp.confidence)}>
                           {comp.confidence}
                         </Lozenge>
@@ -391,7 +397,9 @@ export const AssessmentReport: React.FC<AssessmentReportProps> = ({
                       </Inline>
                       <Text>{comp.evidence}</Text>
                       {comp.sourceUrl && (
-                        <Link href={comp.sourceUrl}>Open source reference</Link>
+                        <Text>
+                          <Link href={comp.sourceUrl}>Open source reference</Link>
+                        </Text>
                       )}
                     </Stack>
                   </Box>
