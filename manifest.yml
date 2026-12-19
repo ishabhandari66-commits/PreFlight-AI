@@ -7,15 +7,33 @@ modules:
       viewportSize: medium
       title: PreFlight AI
       icon: https://developer.atlassian.com/platform/forge/images/issue-panel-icon.svg
+
+  webtrigger:
+    - key: external-feedback-trigger
+      function: ext-feedback
+      response:
+        type: dynamic
+
   function:
     - key: resolver
       handler: index.handler
+    - key: ext-feedback
+      handler: index.externalFeedbackTrigger
+
 resources:
   - key: main
     path: static/hello-world/build
+
 permissions:
   scopes:
     - read:jira-work
+    - read:servicedesk-request
+    - storage:app
+    - search:confluence
+    - read:confluence-content.all
+    - read:confluence-space.summary
+    - read:page:confluence
+
 app:
   runtime:
     name: nodejs26.x
