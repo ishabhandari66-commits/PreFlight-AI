@@ -345,10 +345,11 @@ export function createPanelResolverHandler() {
 
   resolver.define('getPanelAssessment', async (req) => {
     const ctx = req.context as unknown as ResolverContextLike;
+    const result = await buildService().getPanelAssessment(ctx);
     console.log(
-      `[PreFlight] getPanelAssessment invoked for issue=${ctx?.extension?.issue?.key ?? 'unknown'}`
+      `[PreFlight] getPanelAssessment issue=${ctx?.extension?.issue?.key ?? 'unknown'} status=${result.status} hasAssessment=${Boolean(result.assessment)}`
     );
-    return buildService().getPanelAssessment(ctx);
+    return result;
   });
 
   resolver.define('retryAnalysis', async (req) => {

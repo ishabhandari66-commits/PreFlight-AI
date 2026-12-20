@@ -2,16 +2,13 @@
 import ForgeReconciler, {
   Box,
   Button,
-  Heading,
+  Inline,
   Lozenge,
   SectionMessage,
   Spinner,
   Stack,
-  Tab,
-  TabList,
-  TabPanel,
-  Tabs,
   Text,
+  xcss,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import type {
@@ -24,6 +21,14 @@ import { StatusHeader } from './components/StatusHeader';
 import { AssessmentReport } from './components/AssessmentReport';
 import { HistoricalMatches } from './components/HistoricalMatches';
 import { HumanActionsAndOutcome } from './components/HumanActionsAndOutcome';
+
+type ActiveSection = 'overview' | 'solutions' | 'history' | 'decision';
+
+const navBarStyle = xcss({
+  backgroundColor: 'color.background.neutral',
+  borderRadius: 'border.radius',
+  padding: 'space.100',
+});
 
 function unwrapInvoke<T>(res: unknown): T | null {
   if (!res) return null;
@@ -38,6 +43,7 @@ const App: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [retrying, setRetrying] = useState<boolean>(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [activeSection, setActiveSection] = useState<ActiveSection>('overview');
 
   const loadPanel = useCallback(async () => {
     setLoading(true);
@@ -136,9 +142,12 @@ const App: React.FC = () => {
     panelData.status === 'analysis_pending' ||
     panelData.status === 'analysing';
 
+  const solutionsCount = panelData.assessment?.solutions?.length ?? 0;
+  const historyCount = panelData.assessment?.historicalMatches?.length ?? 0;
+
   return (
-    <Box padding="space.150">
-      <Stack space="space.200">
+    <Box padding="space.100">
+      <Stack space="space.150">
         <StatusHeader
           issueKey={panelData.issueKey ?? panelData.assessment?.issueKey}
           status={panelData.status}
@@ -186,58 +195,69 @@ const App: React.FC = () => {
         )}
 
         {!isInProgress && panelData.status !== 'analysis_failed' && panelData.assessment && (
-          <Tabs id="preflight-report-tabs">
-            <TabList>
-              <Tab>Problem & Feasibility</Tab>
-              <Tab>
-                Solutions ({panelData.assessment.solutions.length})
-              </Tab>
-              <Tab>
-                Historical Matches ({panelData.assessment.historicalMatches.length})
-              </Tab>
-              <Tab>Decision & Outcome</Tab>
-            </TabList>
+          <Stack space="space.150">
+            {/* Always-visible wrapped navigation bar directly below the compact header */}
+            <Box xcss={navBarStyle}>
+              <Inline space="space.075" shouldWrap>
+                <Button
+                  appearance={activeSection === 'overview' ? 'primary' : 'subtle'}
+                  onClick={() => setActiveSection('overview')}
+                >
+                  Problem & Feasibility
+                </Button>
+                <Button
+                  appearance={activeSection === 'solutions' ? 'primary' : 'subtle'}
+                  onClick={() => setActiveSection('solutions')}
+                >
+                  {`Solutions (${solutionsCount})`}
+                </Button>
+                <Button
+                  appearance={activeSection === 'history' ? 'primary' : 'subtle'}
+                  onClick={() => setActiveSection('history')}
+                >
+                  {`Historical Matches (${historyCount})`}
+                </Button>
+                <Button
+                  appearance={activeSection === 'decision' ? 'primary' : 'subtle'}
+                  onClick={() => setActiveSection('decision')}
+                >
+                  Decision & Outcome
+                </Button>
+              </Inline>
+            </Box>
 
-            <TabPanel>
-              <Box paddingBlockStart="space.150">
-                <AssessmentReport
-                  assessment={panelData.assessment}
-                  section="overview"
-                />
-              </Box>
-            </TabPanel>
+            {activeSection === 'overview' && (
+              <AssessmentReport
+                assessment={panelData.assessment}
+                section="overview"
+              />
+            )}
 
-            <TabPanel>
-              <Box paddingBlockStart="space.150">
-                <AssessmentReport
-                  assessment={panelData.assessment}
-                  section="solutions"
-                />
-              </Box>
-            </TabPanel>
+            {activeSection === 'solutions' && (
+              <AssessmentReport
+                assessment={panelData.assessment}
+                section="solutions"
+              />
+            )}
 
-            <TabPanel>
-              <Box paddingBlockStart="space.150">
-                <HistoricalMatches
-                  matches={panelData.assessment.historicalMatches}
-                  onCorrectOutcome={handleCorrectOutcome}
-                />
-              </Box>
-            </TabPanel>
+            {activeSection === 'history' && (
+              <HistoricalMatches
+                matches={panelData.assessment.historicalMatches}
+                onCorrectOutcome={handleCorrectOutcome}
+              />
+            )}
 
-            <TabPanel>
-              <Box paddingBlockStart="space.150">
-                <HumanActionsAndOutcome
-                  solutions={panelData.assessment.solutions}
-                  recommendedOptionId={panelData.assessment.recommendation.optionId}
-                  decisions={panelData.decisions}
-                  recordedOutcome={panelData.recordedOutcome}
-                  onDecisionSubmit={handleDecisionSubmit}
-                  onOutcomeSubmit={handleOutcomeSubmit}
-                />
-              </Box>
-            </TabPanel>
-          </Tabs>
+            {activeSection === 'decision' && (
+              <HumanActionsAndOutcome
+                solutions={panelData.assessment.solutions}
+                recommendedOptionId={panelData.assessment.recommendation.optionId}
+                decisions={panelData.decisions}
+                recordedOutcome={panelData.recordedOutcome}
+                onDecisionSubmit={handleDecisionSubmit}
+                onOutcomeSubmit={handleOutcomeSubmit}
+              />
+            )}
+          </Stack>
         )}
       </Stack>
     </Box>
