@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Customer Product Feedback — PreFlight AI Demo</title>
+  <style>
+    :root {
+      --bg: #f4f5f7;
+      --card: #ffffff;
+      --text: #172b4d;
+      --muted: #5e6c84;
+      --border: #dfe1e6;
+      --primary: #0052cc;
+      --primary-hover: #0065ff;
+      --success-bg: #e3fcef;
+      --success-text: #006644;
+      --error-bg: #ffebe6;
+      --error-text: #bf2600;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 32px 16px;
+    }
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 28px 32px;
+      box-shadow: 0 2px 8px rgba(9, 30, 66, 0.08);
+    }
+    h1 { margin: 0 0 6px; font-size: 22px; }
+    .subtitle { margin: 0 0 22px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+    .badge {
+      display: inline-block;
+      background: #deebff;
+      color: #0747a6;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      margin-bottom: 10px;
+    }
+    .field { margin-bottom: 16px; }
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      font-size: 14px;
+      font-family: inherit;
+      color: var(--text);
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: 2px solid #4c9aff;
+      border-color: transparent;
+    }
+    textarea { min-height: 92px; resize: vertical; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .actions { display: flex; gap: 10px; align-items: center; margin-top: 20px; }
+    button {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: var(--primary-hover); }
+    button.secondary {
+      background: #ebecf0;
+      color: var(--text);
+    }
+    button.secondary:hover { background: #dfe1e6; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .result {
+      margin-top: 18px;
+      padding: 14px 16px;
+      border-radius: 6px;
+      font-size: 14px;
+      line-height: 1.5;
+      display: none;
+    }
+    .result.success { display: block; background: var(--success-bg); color: var(--success-text); }
+    .result.error { display: block; background: var(--error-bg); color: var(--error-text); }
+    code { background: rgba(9,30,66,0.06); padding: 2px 5px; border-radius: 3px; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="badge">Customer Portal • No Atlassian Account Required</div>
+    <h1>Report a Product Issue or Feedback</h1>
+    <p class="subtitle">
+      Submit a problem you experienced. Your feedback is securely signed by our server,
+      logged verbatim in Jira, and automatically analysed by <strong>PreFlight AI</strong> before engineering begins work.
+    </p>
+
+    <form id="feedbackForm">
+      <div class="field">
+        <label for="title">Title *</label>
+        <input id="title" name="title" required minlength="3" maxlength="200"
+          placeholder="e.g., Payment deducted but order failed" />
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label for="productArea">Product Area *</label>
+          <select id="productArea" name="productArea" required>
+            <option value="checkout">Checkout & Payments</option>
+            <option value="authentication">Authentication & Login</option>
+            <option value="search">Search & Discovery</option>
+            <option value="notifications">Notifications</option>
+            <option value="billing">Billing & Invoices</option>
+            <option value="general">General</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="severity">Severity</label>
+          <select id="severity" name="severity">
+            <option value="unknown">Unknown / Not sure</option>
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high" selected>High</option>
+            <option value="critical">Critical</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="description">Feedback Description *</label>
+        <textarea id="description" name="description" required minlength="10" maxlength="10000"
+          placeholder="Describe what happened in your own words..."></textarea>
+      </div>
+
+      <div class="field">
+        <label for="steps">Steps to Reproduce (optional, one per line)</label>
+        <textarea id="steps" name="steps" style="min-height: 70px;"
+          placeholder="1. Add item to cart&#10;2. Submit card payment on slow connection&#10;3. Observe checkout spinner hanging"></textarea>
+      </div>
+
+      <div class="field">
+        <label for="additionalContext">Additional Context (optional)</label>
+        <input id="additionalContext" name="additionalContext"
+          placeholder="Browser, device, time of occurrence, or error message" />
+      </div>
+
+      <div class="field">
+        <label for="feedbackId">Feedback ID (optional — leave blank to auto-generate)</label>
+        <input id="feedbackId" name="feedbackId" placeholder="e.g., fb-demo-104 (reusing tests idempotency)" />
+        <div class="hint">Submitting the same Feedback ID twice verifies duplicate-submission protection.</div>
+      </div>
+
+      <div class="actions">
+        <button type="submit" id="submitBtn">Submit Feedback</button>
+        <button type="button" class="secondary" id="sampleBtn">Load Sample Payment Bug</button>
+      </div>
+    </form>
+
+    <div id="resultBox" class="result"></div>
+  </div>
+
+  <script>
+    const form = document.getElementById('feedbackForm');
+    const resultBox = document.getElementById('resultBox');
+    const submitBtn = document.getElementById('submitBtn');
+    const sampleBtn = document.getElementById('sampleBtn');
+
+    sampleBtn.addEventListener('click', () => {
+      document.getElementById('title').value = 'Payment deducted but order failed';
+      document.getElementById('productArea').value = 'checkout';
+      document.getElementById('severity').value = 'high';
+      document.getElementById('description').value =
+        'My payment gets deducted, but the order fails. Sometimes checkout keeps loading for over 30 seconds and then shows an error even though my bank sends a charge alert.';
+      document.getElementById('steps').value =
+        'Add an item to cart and proceed to checkout\nSubmit payment while on a slow network connection\nWait 30 seconds and notice order creation fails despite charge alert';
+      document.getElementById('additionalContext').value =
+        'Chrome mobile on 4G network during peak checkout hours.';
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      submitBtn.disabled = true;
+      resultBox.className = 'result';
+      resultBox.textContent = '';
+
+      const stepsRaw = document.getElementById('steps').value || '';
+      const stepsToReproduce = stepsRaw
+        .split('\n')
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      const payload = {
+        feedbackId: document.getElementById('feedbackId').value.trim() || undefined,
+        source: 'product-feedback-form',
+        productArea: document.getElementById('productArea').value,
+        title: document.getElementById('title').value.trim(),
+        description: document.getElementById('description').value.trim(),
+        stepsToReproduce,
+        severity: document.getElementById('severity').value,
+        additionalContext: document.getElementById('additionalContext').value.trim() || undefined,
+        createdAt: new Date().toISOString(),
+      };
+
+      try {
+        const res = await fetch('/api/feedback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (res.ok) {
+          resultBox.className = 'result success';
+          resultBox.innerHTML =
+            '<strong>Thank you! Feedback submitted.</strong><br/>' +
+            'Feedback ID: <code>' + (data.feedbackId || '') + '</code><br/>' +
+            'Jira Issue: <code>' + (data.issueKey || 'Created') + '</code>' +
+            (data.duplicate ? ' <em>(Duplicate prevented — returned existing issue)</em>' : '') +
+            '<br/>' + (data.message || '');
+        } else {
+          resultBox.className = 'result error';
+          resultBox.innerHTML =
+            '<strong>Submission failed (' + res.status + '):</strong> ' +
+            (data.message || data.code || 'Unknown error');
+        }
+      } catch (err) {
+        resultBox.className = 'result error';
+        resultBox.textContent = 'Network error submitting feedback: ' + err.message;
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

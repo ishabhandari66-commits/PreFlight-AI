@@ -2,85 +2,136 @@
 import ForgeReconciler, {
   Box,
   Button,
-  Heading,
   Inline,
   Lozenge,
+  SectionMessage,
   Spinner,
   Stack,
   Text,
+  xcss,
 } from '@forge/react';
-import type { PanelViewModel } from './types';
-import sampleAssessmentJson from './mocks/sampleAssessment.json';
+import { invoke } from '@forge/bridge';
+import type {
+  HistoricalCorrectionPayload,
+  HumanDecisionPayload,
+  OutcomeRecordPayload,
+  PanelViewModel,
+} from './types';
 import { StatusHeader } from './components/StatusHeader';
 import { AssessmentReport } from './components/AssessmentReport';
 import { HistoricalMatches } from './components/HistoricalMatches';
 import { HumanActionsAndOutcome } from './components/HumanActionsAndOutcome';
 
-const initialMockData = sampleAssessmentJson as PanelViewModel;
+type ActiveSection = 'overview' | 'solutions' | 'history' | 'decision';
 
-async function loadMockPanelState(
-  overrideStatus?: PanelViewModel['status']
-): Promise<PanelViewModel> {
-  await new Promise((resolve) => setTimeout(resolve, 250));
+const navBarStyle = xcss({
+  backgroundColor: 'color.background.neutral',
+  borderRadius: 'border.radius',
+  padding: 'space.100',
+});
 
-  if (overrideStatus === 'analysis_failed') {
-    return {
-      ...initialMockData,
-      status: 'analysis_failed',
-      errorMessage:
-        'Simulated analysis failure: context lookup timed out. Original feedback is preserved.',
-    };
+function unwrapInvoke<T>(res: unknown): T | null {
+  if (!res) return null;
+  if (typeof res === 'object' && 'body' in res && (res as { body?: unknown }).body !== undefined) {
+    return (res as { body: T }).body;
   }
-
-  if (overrideStatus === 'analysing') {
-    return {
-      ...initialMockData,
-      status: 'analysing',
-      sourcesConsulted: {
-        jira: 'available',
-        confluence: 'checking',
-        bitbucket: 'checking',
-      },
-    };
-  }
-
-  return initialMockData;
+  return res as T;
 }
 
 const App: React.FC = () => {
   const [panelData, setPanelData] = useState<PanelViewModel | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
-  const [simulatedStatus, setSimulatedStatus] = useState<
-    PanelViewModel['status'] | undefined
-  >(undefined);
+  const [retrying, setRetrying] = useState<boolean>(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [activeSection, setActiveSection] = useState<ActiveSection>('overview');
 
   const loadPanel = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
-      const data = await loadMockPanelState(simulatedStatus);
-      setPanelData(data);
+      const liveData = unwrapInvoke<PanelViewModel>(await invoke('getPanelAssessment'));
+      if (liveData && liveData.originalFeedback && liveData.sourcesConsulted) {
+        setPanelData(liveData);
+      } else {
+        setLoadError('PreFlight AI has not initialized an assessment record for this issue yet.');
+      }
     } catch (err) {
-      setPanelData({
-        ...initialMockData,
-        status: 'analysis_failed',
-        errorMessage:
-          err instanceof Error ? err.message : 'Unable to load PreFlight AI assessment.',
-      });
+      setLoadError(
+        err instanceof Error ? err.message : 'Unable to reach PreFlight AI backend resolver.'
+      );
     } finally {
       setLoading(false);
     }
-  }, [simulatedStatus]);
+  }, []);
 
   useEffect(() => {
     loadPanel();
   }, [loadPanel]);
 
-  if (loading || !panelData) {
+  const handleRetryAnalysis = async () => {
+    setRetrying(true);
+    setLoadError(null);
+    try {
+      const refreshed = unwrapInvoke<PanelViewModel>(await invoke('retryAnalysis'));
+      if (refreshed) {
+        setPanelData(refreshed);
+      }
+    } catch (err) {
+      setLoadError(
+        err instanceof Error ? err.message : 'Retry failed while starting PreFlight analysis.'
+      );
+    } finally {
+      setRetrying(false);
+    }
+  };
+
+  const handleDecisionSubmit = async (payload: HumanDecisionPayload) => {
+    const updated = unwrapInvoke<PanelViewModel>(await invoke('submitHumanDecision', payload));
+    if (updated) {
+      setPanelData(updated);
+    }
+  };
+
+  const handleOutcomeSubmit = async (payload: OutcomeRecordPayload) => {
+    const updated = unwrapInvoke<PanelViewModel>(await invoke('recordAssessmentOutcome', payload));
+    if (updated) {
+      setPanelData(updated);
+    }
+  };
+
+  const handleCorrectOutcome = async (payload: HistoricalCorrectionPayload) => {
+    await invoke('correctHistoricalOutcome', payload);
+    await loadPanel();
+  };
+
+  if (loading) {
     return (
       <Box padding="space.200">
         <Stack space="space.100">
           <Spinner size="medium" />
-          <Text>Loading PreFlight AI panel...</Text>
+          <Text>Loading PreFlight AI engineering assessment...</Text>
+        </Stack>
+      </Box>
+    );
+  }
+
+  if (loadError || !panelData) {
+    return (
+      <Box padding="space.200">
+        <Stack space="space.150">
+          <SectionMessage appearance="warning" title="PreFlight AI Assessment Not Ready">
+            <Text>
+              {loadError ??
+                'No engineering assessment was found for this Jira issue yet.'}
+            </Text>
+          </SectionMessage>
+          <Button
+            appearance="primary"
+            isDisabled={retrying}
+            onClick={handleRetryAnalysis}
+          >
+            {retrying ? 'Running PreFlight Analysis...' : 'Run PreFlight Analysis'}
+          </Button>
         </Stack>
       </Box>
     );
@@ -91,85 +142,122 @@ const App: React.FC = () => {
     panelData.status === 'analysis_pending' ||
     panelData.status === 'analysing';
 
-  return (
-    <Box padding="space.200">
-      <Stack space="space.200">
-        {/* Quick local preview switcher for testing states while using mock data */}
-        <Inline space="space.100" alignBlock="center">
-          <Text>Preview state:</Text>
-          <Button
-            appearance={simulatedStatus === undefined ? 'primary' : 'subtle'}
-            onClick={() => setSimulatedStatus(undefined)}
-          >
-            Ready
-          </Button>
-          <Button
-            appearance={simulatedStatus === 'analysing' ? 'primary' : 'subtle'}
-            onClick={() => setSimulatedStatus('analysing')}
-          >
-            Analysing
-          </Button>
-          <Button
-            appearance={simulatedStatus === 'analysis_failed' ? 'primary' : 'subtle'}
-            onClick={() => setSimulatedStatus('analysis_failed')}
-          >
-            Failed
-          </Button>
-        </Inline>
+  const solutionsCount = panelData.assessment?.solutions?.length ?? 0;
+  const historyCount = panelData.assessment?.historicalMatches?.length ?? 0;
 
+  return (
+    <Box padding="space.100">
+      <Stack space="space.150">
         <StatusHeader
+          issueKey={panelData.issueKey ?? panelData.assessment?.issueKey}
           status={panelData.status}
           originalFeedback={panelData.originalFeedback}
           sourcesConsulted={panelData.sourcesConsulted}
+          sourceDetails={panelData.sourceDetails}
+          updatedAt={panelData.updatedAt}
+          onRefresh={loadPanel}
+          onRetry={handleRetryAnalysis}
+          retrying={retrying}
         />
 
         {isInProgress && (
-          <Box padding="space.150">
+          <SectionMessage appearance="information" title="Automatic Analysis in Progress">
             <Stack space="space.100">
-              <Heading as="h4">Analysis in Progress</Heading>
               <Lozenge appearance="inprogress">Async Forge Job</Lozenge>
               <Text>
-                PreFlight AI is gathering context and preparing the assessment. Forge triggers run
-                asynchronously, so results may take a moment to appear.
+                PreFlight AI was triggered automatically and is gathering Jira, Confluence,
+                Bitbucket, and historical repository context. Forge events run asynchronously and
+                may take a brief moment to finish.
               </Text>
-              <Button appearance="subtle" onClick={loadPanel}>
-                Refresh status
+              <Button appearance="default" onClick={loadPanel}>
+                Refresh Status
               </Button>
             </Stack>
-          </Box>
+          </SectionMessage>
         )}
 
         {panelData.status === 'analysis_failed' && (
-          <Box padding="space.150">
+          <SectionMessage appearance="error" title="Analysis Failed (Recoverable)">
             <Stack space="space.100">
-              <Heading as="h4">Could Not Complete Assessment</Heading>
-              <Lozenge appearance="removed">Retry Available</Lozenge>
               <Text>
                 {panelData.errorMessage ??
-                  'An error occurred while generating the report. Retry to run again.'}
+                  'An error occurred while generating the Engineering Assessment Report. Original customer feedback remains preserved.'}
               </Text>
               <Button
                 appearance="primary"
-                onClick={() => {
-                  setSimulatedStatus(undefined);
-                  loadPanel();
-                }}
+                isDisabled={retrying}
+                onClick={handleRetryAnalysis}
               >
-                Retry analysis
+                {retrying ? 'Retrying Analysis...' : 'Retry Analysis'}
               </Button>
             </Stack>
-          </Box>
+          </SectionMessage>
         )}
 
         {!isInProgress && panelData.status !== 'analysis_failed' && panelData.assessment && (
-          <>
-            <AssessmentReport assessment={panelData.assessment} />
-            <HistoricalMatches matches={panelData.assessment.historicalMatches} />
-            <HumanActionsAndOutcome
-              solutions={panelData.assessment.solutions}
-              recommendedOptionId={panelData.assessment.recommendation.optionId}
-            />
-          </>
+          <Stack space="space.150">
+            {/* Always-visible wrapped navigation bar directly below the compact header */}
+            <Box xcss={navBarStyle}>
+              <Inline space="space.075" shouldWrap>
+                <Button
+                  appearance={activeSection === 'overview' ? 'primary' : 'subtle'}
+                  onClick={() => setActiveSection('overview')}
+                >
+                  Problem & Feasibility
+                </Button>
+                <Button
+                  appearance={activeSection === 'solutions' ? 'primary' : 'subtle'}
+                  onClick={() => setActiveSection('solutions')}
+                >
+                  {`Solutions (${solutionsCount})`}
+                </Button>
+                <Button
+                  appearance={activeSection === 'history' ? 'primary' : 'subtle'}
+                  onClick={() => setActiveSection('history')}
+                >
+                  {`Historical Matches (${historyCount})`}
+                </Button>
+                <Button
+                  appearance={activeSection === 'decision' ? 'primary' : 'subtle'}
+                  onClick={() => setActiveSection('decision')}
+                >
+                  Decision & Outcome
+                </Button>
+              </Inline>
+            </Box>
+
+            {activeSection === 'overview' && (
+              <AssessmentReport
+                assessment={panelData.assessment}
+                section="overview"
+              />
+            )}
+
+            {activeSection === 'solutions' && (
+              <AssessmentReport
+                assessment={panelData.assessment}
+                section="solutions"
+              />
+            )}
+
+            {activeSection === 'history' && (
+              <HistoricalMatches
+                matches={panelData.assessment.historicalMatches}
+                onCorrectOutcome={handleCorrectOutcome}
+              />
+            )}
+
+            {activeSection === 'decision' && (
+              <HumanActionsAndOutcome
+                solutions={panelData.assessment.solutions}
+                recommendedOptionId={panelData.assessment.recommendation.optionId}
+                decisions={panelData.decisions}
+                recordedOutcome={panelData.recordedOutcome}
+                onDecisionSubmit={handleDecisionSubmit}
+                onOutcomeSubmit={handleOutcomeSubmit}
+              />
+            )}
+          </Stack>
         )}
       </Stack>
     </Box>
