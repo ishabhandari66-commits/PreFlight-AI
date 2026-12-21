@@ -54,7 +54,10 @@ export class GeminiLLMProvider implements LLMProvider {
         generationConfig: {
           temperature: 0.2,
           responseMimeType: 'application/json',
-          maxOutputTokens: 3072,
+          maxOutputTokens: 8192,
+          thinkingConfig: {
+            thinkingBudget: 0,
+          },
         },
       }),
     });
